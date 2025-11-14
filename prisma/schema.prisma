@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Division {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  districts District[]
+
+  @@map("divisions")
+}
+
+model District {
+  id         Int      @id @default(autoincrement())
+  name       String
+  divisionId Int
+  division   Division @relation(fields: [divisionId], references: [id])
+  thanas     Thana[]
+
+  @@unique([name, divisionId])
+  @@map("districts")
+}
+
+model Thana {
+  id         Int         @id @default(autoincrement())
+  name       String
+  districtId Int
+  district   District    @relation(fields: [districtId], references: [id])
+  subOffices SubOffice[]
+
+  @@unique([name, districtId])
+  @@map("thanas")
+}
+
+model SubOffice {
+  id       Int    @id @default(autoincrement())
+  name     String
+  postCode String
+  thanaId  Int
+  thana    Thana  @relation(fields: [thanaId], references: [id])
+
+  @@unique([name, thanaId])
+  @@map("sub_offices")
+}
