@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "postinstall": "prisma generate",
     "import-postal-data": "node scripts/import-postal-data.js",
     "import-postal-data-enhanced": "node scripts/import-postal-data-enhanced.js",
     "db-seed": "npm run import-postal-data-enhanced"
