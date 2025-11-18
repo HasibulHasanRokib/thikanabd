@@ -10,14 +10,14 @@ async function importPostalData() {
     console.log("Starting postal data import...");
 
     // Read the Excel file
-    const filePath = path.join(__dirname, "../public/file/address.xlsx");
+    const filePath = path.join(__dirname, "../public/file/bdaddress.xlsx");
     const workbook = XLSX.readFile(filePath);
 
     // Object to track unique entities and avoid duplicates
     const uniqueData = {
       divisions: new Map(),
       districts: new Map(),
-      thanas: new Map(),
+      upazillas: new Map(),
     };
 
     // Process each sheet (division)
@@ -26,86 +26,91 @@ async function importPostalData() {
 
       const worksheet = workbook.Sheets[sheetName];
       const data = XLSX.utils.sheet_to_json(worksheet, {
-        header: ["district", "thana", "subOffice", "postCode"],
+        header: ["district", "upazilla", "postOffice", "postCode"],
       });
 
       // Skip header row
       const rows = data.slice(1);
 
       // Get or create division
-      let division = uniqueData.divisions.get(sheetName);
+      const divisionName = sheetName.toLowerCase().trim();
+      let division = uniqueData.divisions.get(divisionName);
       if (!division) {
         division = await prisma.division.upsert({
-          where: { name: sheetName },
+          where: { name: divisionName },
           update: {},
-          create: { name: sheetName },
+          create: { name: divisionName },
         });
-        uniqueData.divisions.set(sheetName, division);
-        console.log(`Created division: ${sheetName}`);
+        uniqueData.divisions.set(divisionName, division);
+        console.log(`Created division: ${divisionName}`);
       }
 
       for (const row of rows) {
-        if (!row.district || !row.thana || !row.subOffice || !row.postCode) {
+        const districtName = row.district?.toLowerCase().trim();
+        const upazillaName = row.upazilla?.toLowerCase().trim();
+        const postOfficeName = row.postOffice?.toLowerCase().trim();
+        const postCode = row.postCode?.toString().trim();
+        if (!districtName || !upazillaName || !postOfficeName || !postCode) {
           console.log("Skipping invalid row:", row);
           continue;
         }
 
         try {
           // Get or create district
-          const districtKey = `${row.district}-${division.id}`;
+          const districtKey = `${districtName}-${division.id}`;
           let district = uniqueData.districts.get(districtKey);
           if (!district) {
             district = await prisma.district.upsert({
               where: {
                 name_divisionId: {
-                  name: row.district,
+                  name: districtName,
                   divisionId: division.id,
                 },
               },
               update: {},
               create: {
-                name: row.district,
+                name: districtName,
                 divisionId: division.id,
               },
             });
             uniqueData.districts.set(districtKey, district);
           }
 
-          // Get or create thana
-          const thanaKey = `${row.thana}-${district.id}`;
-          let thana = uniqueData.thanas.get(thanaKey);
-          if (!thana) {
-            thana = await prisma.thana.upsert({
+          // Get or create upazilla
+          const upazillaKey = `${upazillaName}-${district.id}`;
+          let upazilla = uniqueData.upazillas.get(upazillaKey);
+          if (!upazilla) {
+            upazilla = await prisma.upazilla.upsert({
               where: {
                 name_districtId: {
-                  name: row.thana,
+                  name: upazillaName,
                   districtId: district.id,
                 },
               },
               update: {},
               create: {
-                name: row.thana,
+                name: upazillaName,
                 districtId: district.id,
               },
             });
-            uniqueData.thanas.set(thanaKey, thana);
+            uniqueData.upazillas.set(upazillaKey, upazilla);
           }
 
-          // Create sub office
-          await prisma.subOffice.upsert({
+          // Create post office
+          await prisma.postOffice.upsert({
             where: {
-              name_thanaId: {
-                name: row.subOffice,
-                thanaId: thana.id,
+              name_upazillaId: {
+                name: postOfficeName,
+                upazillaId: upazilla.id,
               },
             },
             update: {
-              postCode: row.postCode.toString(),
+              postCode: postCode.toString(),
             },
             create: {
-              name: row.subOffice,
-              postCode: row.postCode.toString(),
-              thanaId: thana.id,
+              name: postOfficeName,
+              postCode: postCode.toString(),
+              upazillaId: upazilla.id,
             },
           });
         } catch (error) {
@@ -120,14 +125,14 @@ async function importPostalData() {
     // Print summary
     const divisionCount = await prisma.division.count();
     const districtCount = await prisma.district.count();
-    const thanaCount = await prisma.thana.count();
-    const subOfficeCount = await prisma.subOffice.count();
+    const upazillaCount = await prisma.upazilla.count();
+    const postOfficeCount = await prisma.postOffice.count();
 
     console.log("\n📊 Import Summary:");
     console.log(`Divisions: ${divisionCount}`);
     console.log(`Districts: ${districtCount}`);
-    console.log(`Thanas: ${thanaCount}`);
-    console.log(`Sub Offices: ${subOfficeCount}`);
+    console.log(`Upazillas: ${upazillaCount}`);
+    console.log(`Post Offices: ${postOfficeCount}`);
   } catch (error) {
     console.error("❌ Error importing postal data:", error);
   } finally {

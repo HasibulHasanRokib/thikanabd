@@ -17,34 +17,34 @@ model Division {
 }
 
 model District {
-  id         Int      @id @default(autoincrement())
+  id         Int        @id @default(autoincrement())
   name       String
   divisionId Int
-  division   Division @relation(fields: [divisionId], references: [id])
-  thanas     Thana[]
+  division   Division   @relation(fields: [divisionId], references: [id])
+  upazillas  Upazilla[]
 
   @@unique([name, divisionId])
   @@map("districts")
 }
 
-model Thana {
-  id         Int         @id @default(autoincrement())
-  name       String
-  districtId Int
-  district   District    @relation(fields: [districtId], references: [id])
-  subOffices SubOffice[]
+model Upazilla {
+  id          Int          @id @default(autoincrement())
+  name        String
+  districtId  Int
+  district    District     @relation(fields: [districtId], references: [id])
+  postOffices PostOffice[]
 
   @@unique([name, districtId])
-  @@map("thanas")
+  @@map("upazillas")
 }
 
-model SubOffice {
-  id       Int    @id @default(autoincrement())
-  name     String
-  postCode String
-  thanaId  Int
-  thana    Thana  @relation(fields: [thanaId], references: [id])
+model PostOffice {
+  id         Int      @id @default(autoincrement())
+  name       String
+  postCode   String
+  upazillaId Int
+  upazilla   Upazilla @relation(fields: [upazillaId], references: [id])
 
-  @@unique([name, thanaId])
-  @@map("sub_offices")
+  @@unique([name, upazillaId])
+  @@map("post_offices")
 }

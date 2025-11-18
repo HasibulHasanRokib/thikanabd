@@ -9,7 +9,7 @@ export async function GET(
 ) {
   try {
     const { postoffice } = await params;
-    const postofficeExist = await prisma.subOffice.findFirst({
+    const postofficeExist = await prisma.postOffice.findFirst({
       where: {
         name: {
           equals: postoffice,
@@ -27,9 +27,9 @@ export async function GET(
 
     return NextResponse.json(postofficeExist);
   } catch (error) {
-    console.error("Error fetching subOffice:", error);
+    console.error("Error fetching postOffice:", error);
     return NextResponse.json(
-      { error: "Failed to fetch subOffice: " + error },
+      { error: "Failed to fetch postOffice: " + error },
       { status: 500 }
     );
   }

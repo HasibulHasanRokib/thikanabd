@@ -25,17 +25,17 @@ export async function GET(
       );
     }
 
-    const thanas = await prisma.thana.findMany({
+    const upazillas = await prisma.upazilla.findMany({
       where: {
         districtId: districtExist.id,
       },
     });
 
-    return NextResponse.json(thanas);
+    return NextResponse.json(upazillas);
   } catch (error) {
-    console.error("Error fetching thanas:", error);
+    console.error("Error fetching upazillas:", error);
     return NextResponse.json(
-      { error: "Failed to fetch thanas: " + error },
+      { error: "Failed to fetch upazillas: " + error },
       { status: 500 }
     );
   }

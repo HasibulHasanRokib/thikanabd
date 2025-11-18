@@ -15,15 +15,15 @@ class PostalDataImporter {
     this.stats = {
       divisions: 0,
       districts: 0,
-      thanas: 0,
-      subOffices: 0,
+      upazillas: 0,
+      postOffices: 0,
       errors: 0,
     };
 
     this.uniqueData = {
       divisions: new Map(),
       districts: new Map(),
-      thanas: new Map(),
+      upazillas: new Map(),
     };
   }
 
@@ -31,7 +31,7 @@ class PostalDataImporter {
     try {
       console.log("🚀 Starting Bangladesh Postal Data Import...\n");
 
-      const filePath = path.join(__dirname, "../public/file/address.xlsx");
+      const filePath = path.join(__dirname, "../public/file/bdaddress.xlsx");
       console.log(`Looking for file at: ${filePath}`);
 
       const workbook = XLSX.readFile(filePath);
@@ -59,8 +59,8 @@ class PostalDataImporter {
 
   async clearExistingData() {
     console.log("🧹 Clearing existing data...");
-    await prisma.subOffice.deleteMany({});
-    await prisma.thana.deleteMany({});
+    await prisma.postOffice.deleteMany({});
+    await prisma.upazilla.deleteMany({});
     await prisma.district.deleteMany({});
     await prisma.division.deleteMany({});
     console.log("✅ Existing data cleared");
@@ -71,7 +71,7 @@ class PostalDataImporter {
 
     const worksheet = workbook.Sheets[sheetName];
     const data = XLSX.utils.sheet_to_json(worksheet, {
-      header: ["district", "thana", "subOffice", "postCode"],
+      header: ["district", "upazilla", "postOffice", "postCode"],
       defval: "",
     });
 
@@ -99,16 +99,17 @@ class PostalDataImporter {
       }
     }
 
-    console.log(`✅ ${sheetName}: ${divisionProcessed} sub-offices processed`);
+    console.log(`✅ ${sheetName}: ${divisionProcessed} post-offices processed`);
   }
 
   isValidRow(row) {
-    const isValid = row.district && row.thana && row.subOffice && row.postCode;
+    const isValid =
+      row.district && row.upazilla && row.postOffice && row.postCode;
     if (!isValid) {
       console.log("Invalid row detected:", {
         district: !!row.district,
-        thana: !!row.thana,
-        subOffice: !!row.subOffice,
+        upazilla: !!row.upazilla,
+        postOffice: !!row.postOffice,
         postCode: !!row.postCode,
         row: row,
       });
@@ -117,16 +118,17 @@ class PostalDataImporter {
   }
 
   async getOrCreateDivision(name) {
-    let division = this.uniqueData.divisions.get(name);
+    const cleanName = String(name).toLowerCase().trim();
+    let division = this.uniqueData.divisions.get(cleanName);
     if (!division) {
       division = await prisma.division.upsert({
-        where: { name },
+        where: { name: cleanName },
         update: {},
-        create: { name },
+        create: { name: cleanName },
       });
-      this.uniqueData.divisions.set(name, division);
+      this.uniqueData.divisions.set(cleanName, division);
       this.stats.divisions++;
-      console.log(`✅ Created division: ${name}`);
+      console.log(`✅ Created division: ${cleanName}`);
     }
     return division;
   }
@@ -134,9 +136,9 @@ class PostalDataImporter {
   async processRow(row, division) {
     try {
       // Clean the data
-      const district = String(row.district).trim();
-      const thana = String(row.thana).trim();
-      const subOffice = String(row.subOffice).trim();
+      const district = String(row.district).toLowerCase().trim();
+      const upazilla = String(row.upazilla).toLowerCase().trim();
+      const postOffice = String(row.postOffice).toLowerCase().trim();
       const postCode = String(row.postCode).trim().padStart(4, "0");
 
       // Get or create district
@@ -160,46 +162,46 @@ class PostalDataImporter {
         this.stats.districts++;
       }
 
-      // Get or create thana
-      const thanaKey = `${thana}-${districtRecord.id}`;
-      let thanaRecord = this.uniqueData.thanas.get(thanaKey);
-      if (!thanaRecord) {
-        thanaRecord = await prisma.thana.upsert({
+      // Get or create upazilla
+      const upazillaKey = `${upazilla}-${districtRecord.id}`;
+      let upazillaRecord = this.uniqueData.upazillas.get(upazillaKey);
+      if (!upazillaRecord) {
+        upazillaRecord = await prisma.upazilla.upsert({
           where: {
             name_districtId: {
-              name: thana,
+              name: upazilla,
               districtId: districtRecord.id,
             },
           },
           update: {},
           create: {
-            name: thana,
+            name: upazilla,
             districtId: districtRecord.id,
           },
         });
-        this.uniqueData.thanas.set(thanaKey, thanaRecord);
-        this.stats.thanas++;
+        this.uniqueData.upazillas.set(upazillaKey, upazillaRecord);
+        this.stats.upazillas++;
       }
 
-      // Create sub office
-      await prisma.subOffice.upsert({
+      // Create post office
+      await prisma.postOffice.upsert({
         where: {
-          name_thanaId: {
-            name: subOffice,
-            thanaId: thanaRecord.id,
+          name_upazillaId: {
+            name: postOffice,
+            upazillaId: upazillaRecord.id,
           },
         },
         update: {
           postCode: postCode,
         },
         create: {
-          name: subOffice,
+          name: postOffice,
           postCode: postCode,
-          thanaId: thanaRecord.id,
+          upazillaId: upazillaRecord.id,
         },
       });
 
-      this.stats.subOffices++;
+      this.stats.postOffices++;
     } catch (error) {
       console.error(`\n❌ Error processing row:`, row);
       console.error("Error details:", error.message);
@@ -213,8 +215,8 @@ class PostalDataImporter {
     console.log(`📊 Final Statistics:`);
     console.log(`├── Divisions: ${this.stats.divisions}`);
     console.log(`├── Districts: ${this.stats.districts}`);
-    console.log(`├── Thanas: ${this.stats.thanas}`);
-    console.log(`├── Sub Offices: ${this.stats.subOffices}`);
+    console.log(`├── Upazillas: ${this.stats.upazillas}`);
+    console.log(`├── Post Offices: ${this.stats.postOffices}`);
     console.log(`└── Errors: ${this.stats.errors}`);
     console.log("=".repeat(40));
   }
